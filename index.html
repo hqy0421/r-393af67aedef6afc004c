@@ -14,7 +14,7 @@
       <a class="brand" href="/" aria-label="榫序工作台"><span class="mark" aria-hidden="true">⊣</span> 榫序 <span class="latin">JoineryPlan</span></a>
       <div class="tools">
         <label class="sample">工作台
-          <select id="sample"><option value="stand">三层展架</option><option value="mutual">双侧互挡</option><option value="empty">空白</option></select>
+          <select id="sample"><option value="stand">三层展架</option><option value="swap">展期换板</option><option value="mutual">双侧互挡</option><option value="empty">空白</option></select>
         </label>
         <button id="load-example" type="button">载入</button>
         <button id="open" type="button">打开图纸</button>
@@ -71,6 +71,16 @@
         <div id="run" class="panel-body"></div>
       </section>
     </div>
+    <section class="card swap-card" aria-labelledby="swap-title">
+      <div class="card-head">
+        <h2 id="swap-title">换板规划 · 从当前排练的在装状态出发</h2>
+        <div class="tools">
+          <span id="swap-badge" class="tag"></span>
+          <button id="swap-download" type="button" class="primary" disabled>导出换板单</button>
+        </div>
+      </div>
+      <div id="swap-panel" class="panel-body"></div>
+    </section>
   </main>
   <dialog id="shop-desk" class="shop-desk" aria-label="工坊备料"></dialog>
 </body>

@@ -1,12 +1,16 @@
 import { example } from '../design/examples.mjs';
 import { limits, requireDesign } from '../design/model.mjs';
 import { analyze } from '../search/plan.mjs';
+import { planSwap } from '../search/swap.mjs';
 import { begin, report, takeStep, undo } from '../run/rehearsal.mjs';
 import { instructionPacket, readDesign, writeDesign } from '../packet/files.mjs';
+import { swapPacket } from '../packet/swap.mjs';
+import { obstacleLabel } from '../rules/moves.mjs';
 import { canvasPoint, drawCanvas } from './canvas.mjs';
 import { drawFields, optionList } from './forms.mjs';
 import { showShop } from './shop.mjs';
 import { drawPlan, drawRun } from './review.mjs';
+import { drawSwap } from './swap.mjs';
 
 const $ = id => document.getElementById(id);
 const storageKey = 'joineryplan.design.v1';
@@ -21,6 +25,16 @@ let selection = null;
 let run = begin();
 let plan = analyze(design);
 let drag = null;
+
+function freshSwapDraft(drawing) {
+  const board = drawing.parts.find(p => p.name.includes('板'))?.id ??
+    drawing.parts.at(-1)?.id ?? '';
+  // keep/goal 为 null 时使用安全默认：保位＝换板构件之外的全部接合，结束＝全部接合。
+  return { board, keep: null, goal: null, replacement: '' };
+}
+let swapDraft = freshSwapDraft(design);
+let swapView = null;
+let swapHighlight = null;
 
 function loadDesign() {
   try {
@@ -46,6 +60,9 @@ function commit(create, selected = null) {
     design = candidate;
     selection = selected;
     run = begin();
+    swapDraft = freshSwapDraft(candidate);
+    swapView = null;
+    swapHighlight = null;
     try {
       localStorage.setItem(storageKey, writeDesign(design));
       tell(hadProgress ? '图纸已保存，排练已重开。' : '图纸已保存。');
@@ -69,7 +86,7 @@ function renderFields() {
 }
 
 function renderRun() {
-  drawCanvas(canvas, design, selection, run.installed);
+  drawCanvas(canvas, design, selection, run.installed, swapHighlight);
   const current = report(design, run);
   drawRun($('run'), design, run, current, action => {
     const next = takeStep(design, run, { joint: action.joint, kind: action.kind });
@@ -81,6 +98,114 @@ function renderRun() {
   });
   $('undo').disabled = !run.history.length;
   $('reset').disabled = !run.history.length;
+  renderSwap();
+}
+
+function buildSwapRequest() {
+  const board = swapDraft.board;
+  const swapJoints = design.joints
+    .filter(j => j.fixed === board || j.moving === board)
+    .map(j => j.id);
+  const allIds = design.joints.map(j => j.id);
+  const keep = swapDraft.keep === null
+    ? allIds.filter(id => !swapJoints.includes(id))
+    : swapDraft.keep.filter(id => !swapJoints.includes(id));
+  const goal = swapDraft.goal === null ? [...allIds] : [...swapDraft.goal];
+  return { start: run.installed, board, keep, goal, replacement: swapDraft.replacement };
+}
+
+function swapHandlers() {
+  return {
+    board(value) {
+      swapDraft.board = value;
+      swapDraft.keep = null;
+      swapDraft.goal = null;
+      renderSwap();
+    },
+    replacement(value) {
+      swapDraft.replacement = value;
+    },
+    syncChecks(kind) {
+      const attr = kind === 'keep' ? 'data-swap-keep' : 'data-swap-goal';
+      const ids = [...$('swap-panel').querySelectorAll('input[' + attr + ']')]
+        .filter(input => input.checked && !input.disabled)
+        .map(input => input.getAttribute(attr));
+      swapDraft[kind] = ids;
+      renderSwap();
+    },
+    fill() {
+      fillRehearsalToAll();
+    },
+    export() {
+      downloadSwapOrder();
+    },
+  };
+}
+
+function renderSwap() {
+  const panel = $('swap-panel');
+  const badge = $('swap-badge');
+  if (!panel || !badge) return;
+  const canFill = plan.solved && run.installed.size < design.joints.length;
+  if (!design.joints.length) {
+    swapView = null;
+    swapHighlight = null;
+    drawSwap(panel, badge, design, run, swapDraft, { canFill }, swapHandlers());
+    $('swap-download').disabled = true;
+    return;
+  }
+  const request = buildSwapRequest();
+  let result;
+  try {
+    result = planSwap(design, request);
+  } catch (error) {
+    swapView = { error: error.message, canFill };
+    swapHighlight = null;
+    drawSwap(panel, badge, design, run, swapDraft, swapView, swapHandlers());
+    $('swap-download').disabled = true;
+    return;
+  }
+  swapView = { request, result, canFill };
+  swapHighlight = result.solved
+    ? { keep: new Set(result.roles.keep), swap: new Set(result.roles.swap) }
+    : null;
+  drawSwap(panel, badge, design, run, swapDraft, swapView, swapHandlers());
+  $('swap-download').disabled = !result.solved;
+  drawCanvas(canvas, design, selection, run.installed, swapHighlight);
+}
+
+function fillRehearsalToAll() {
+  if (!plan.solved) {
+    tell('当前图纸没有从散件装齐的可行顺序，请在手动排练中按开口规则操作。', true);
+    return;
+  }
+  let nextRun = run;
+  for (const jointId of plan.steps) {
+    if (nextRun.installed.has(jointId)) continue;
+    const next = takeStep(design, nextRun, { joint: jointId, kind: 'insert' });
+    if (!next.result.ok) {
+      const why = next.result.obstacles.map(o => obstacleLabel(design, o)).join('，');
+      run = nextRun;
+      tell('装齐过程在接合 ' + jointId + ' 受阻：' + why + '。可撤销或手动拔出挡路件后再试。', true);
+      renderRun();
+      return;
+    }
+    nextRun = next.run;
+  }
+  run = nextRun;
+  tell(run.installed.size === design.joints.length ? '排练已推进到全部接合在位，可据此规划换板。' : '已按可行顺序推进排练。');
+  renderRun();
+}
+
+function downloadSwapOrder() {
+  try {
+    const order = swapPacket(design, buildSwapRequest());
+    download(order.text, 'joineryplan-swap-' + (swapDraft.board || 'board') + '.txt', 'text/plain;charset=utf-8');
+    tell('换板单已签发：以当前排练在装状态为起点，共 ' + order.orderSteps.length + ' 步，已逐动作复验。');
+  } catch (error) {
+    tell(error.message, true);
+    renderSwap();
+  }
 }
 
 function render() {
@@ -159,6 +284,14 @@ $('download').onclick = () => {
   } catch (error) {
     tell(error.message, true);
   }
+};
+$('swap-download').onclick = downloadSwapOrder;
+
+// 供自动化检查与控制台使用的稳定入口：始终以当前排练在装状态为起点。
+window.joinery = {
+  installed: () => [...run.installed],
+  swapPlan: (overrides = {}) => planSwap(design, { start: run.installed, board: swapDraft.board, ...overrides }),
+  swapOrder: (overrides = {}) => swapPacket(design, { start: run.installed, board: swapDraft.board, ...overrides }),
 };
 
 canvas.onpointerdown = event => {

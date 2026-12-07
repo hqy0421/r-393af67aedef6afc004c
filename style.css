@@ -246,3 +246,73 @@ summary { cursor: pointer; }
   outline: 2px solid #9d6032;
   outline-offset: 2px;
 }
+
+/* 换板规划 */
+.swap-card { margin-top: 16px; }
+.swap-state { display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; margin: 0 0 12px; }
+.swap-controls {
+  display: grid;
+  grid-template-columns: minmax(180px, 260px) minmax(220px, 1fr);
+  gap: 12px 16px;
+  align-items: start;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f7f4e8;
+}
+.swap-field { display: grid; gap: 4px; font-size: 13px; }
+.swap-field input, .swap-field select { width: 100%; }
+.swap-checks { grid-column: 1 / -1; }
+.swap-checks legend { font-weight: 600; color: var(--dark); }
+.swap-check {
+  display: inline-flex;
+  gap: 6px;
+  align-items: baseline;
+  margin: 4px 18px 0 0;
+  font-size: 13px;
+}
+.swap-check input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; }
+.swap-check.is-locked { opacity: .78; }
+.swap-check small { color: var(--muted); }
+.swap-actions { grid-column: 1 / -1; }
+.swap-result { margin-top: 14px; }
+.swap-ok { color: var(--accent); font-weight: 600; }
+.swap-reason {
+  border: 1px solid #e0b7a4;
+  background: #f8ebe2;
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+.swap-hint { margin-block: 8px 0; }
+.swap-chips { list-style: none; padding: 0; margin: 6px 0 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+.swap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #9fc3ac;
+  background: #e7f2e8;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.swap-chip .tag { background: #d3e8d8; color: #27533d; padding: 2px 8px; }
+.swap-goal-list { list-style: none; padding: 0; margin: 6px 0 10px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.swap-goal-list li { font-size: 13px; }
+.swap-goal-list .is-in { color: var(--accent); }
+.swap-goal-list .is-missing { color: var(--warn); font-weight: 600; }
+.swap-helpers { font-size: 13px; }
+.swap-helpers p { margin-block: 4px; }
+.swap-helper-away { color: #8a5a17; }
+.swap-helper-away strong { color: #6b4410; }
+.swap-steps { margin-block: 6px 10px; }
+.swap-step { padding-block: 3px; }
+.swap-step small { display: block; margin-top: 2px; }
+.swap-walls { margin-block: 6px; }
+#canvas g[data-role="keep"] .wire { stroke: #1f6f4b; }
+#canvas g[data-role="swap"] .wire { stroke: #9a4d8f; stroke-dasharray: 10 5; }
+#canvas circle.role-keep { stroke: #1f6f4b; stroke-width: 2.4; }
+#canvas circle.role-swap { stroke: #9a4d8f; stroke-width: 2.4; }
+@media (max-width: 790px) {
+  .swap-controls { grid-template-columns: 1fr; }
+}
+

@@ -9,7 +9,7 @@ function svg(name, attrs = {}, label) {
   return node;
 }
 
-export function drawCanvas(root, design, selection, installed) {
+export function drawCanvas(root, design, selection, installed, roles = null) {
   const defs = svg('defs');
   const grid = svg('pattern', { id: 'grid', width: 22, height: 22, patternUnits: 'userSpaceOnUse' });
   grid.append(svg('circle', { cx: 1, cy: 1, r: 1, fill: '#d3cfbc' }));
@@ -39,13 +39,16 @@ export function drawCanvas(root, design, selection, installed) {
         (2 * x - (a.x + b.x) / 2) + ' ' + (2 * y - (a.y + b.y) / 2) + ' ' + b.x + ' ' + b.y;
       const selected = selection?.kind === 'joint' && selection.id === joint.id;
       const isInstalled = installed.has(joint.id);
-      const edge = svg('g', { 'data-joint': joint.id });
+      const role = roles?.swap?.has(joint.id) ? 'swap' : roles?.keep?.has(joint.id) ? 'keep' : '';
+      const edgeAttrs = { 'data-joint': joint.id };
+      if (role) edgeAttrs['data-role'] = role;
+      const edge = svg('g', edgeAttrs);
       edge.append(
         svg('title', {}, joint.name + ' · ' + directions[joint.direction].label + '推入'),
         svg('path', { d: shape, fill: 'none', class: 'wire' + (isInstalled ? ' installed' : '') }),
         svg('path', { d: shape, fill: 'none', class: 'hit' }),
         svg('circle', { cx: x, cy: y, r: selected ? 17 : 15, fill: isInstalled ? '#d1e6c7' : '#fff6df',
-          stroke: '#887449', class: selected ? 'selected' : '' }),
+          stroke: '#887449', class: 'marker' + (selected ? ' selected' : '') + (role ? ' role-' + role : '') }),
         arrow(x, y, joint.direction),
         svg('text', { x, y: y - 22, 'text-anchor': 'middle', fill: '#584525', 'font-size': 12 }, joint.id),
       );
